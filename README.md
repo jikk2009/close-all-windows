@@ -13,6 +13,22 @@
 > 关闭方式是给每个窗口发送标准的 `WM_CLOSE`（等同于点窗口右上角的 ×），
 > 所以**有未保存内容的程序仍会自己弹出「是否保存」**，不会悄悄丢数据。
 
+## 更新日志
+
+### v1.0.1（2026-12-30）
+
+- **修复：** 启动器不再依赖系统自带的 `schtasks.exe`，改为直接调用 Windows 任务计划程序接口
+  （`Schedule.Service`）。部分电脑上 `schtasks` 会异常退出，旧版会误报「没能启动任务」，现在不会了。
+- **修复：** 卸载脚本同样改为直接调用计划任务接口。
+- **改进：** 安装/重装时先结束卡在错误提示框里的旧启动器，避免文件被占用导致覆盖失败。
+- **更换图标：** 使用全新原创低饱和暖色图标（米杏底 + 可可棕窗框 + 陶土棕关闭角标），
+  不再包含任何第三方图片素材。
+- **精简安装包：** 只保留运行和安装必需的 9 个文件。
+
+### v1.0.0（2026-11-23）
+
+- 首个公开版本：一键关闭 Windows 上所有打开的窗口，免 UAC，默认只发送关闭消息、不强杀进程。
+
 ## 和现成方案比，为什么还要这一个
 
 | | **关窗**（本项目） | CloseAll（NTWind） | 网上流传的 AutoHotkey / PS 脚本 |
@@ -35,7 +51,8 @@
 
 ### 安装（3 步，不需要懂编程）
 
-1. 到 [Releases](../../releases/latest) 下载 `guanchuang-1.0.0.zip`，解压到任意位置（桌面也行）。
+1. 到 [Releases](../../releases/latest) 下载 `guanchuang-1.0.1.zip`，解压到任意位置（桌面也行）。
+   （国内如果 GitHub 打不开，优先用夸克网盘：https://pan.quark.cn/s/4b2facfc721e 提取码 `jMxx`，与 Release 是同一个包）
 2. 右键 `安装.cmd` → **以管理员身份运行**（会弹一次 UAC，点是）。
 3. 看到「安装完成」就好了：桌面和开始菜单里出现「关窗」。
 
@@ -49,7 +66,7 @@ Release 附件走 `objects.githubusercontent.com`，国内经常超时或被重�
 1. **重试**：浏览器里多点几次「重新下载」，大概率能过（我实测第 3 次成功）。
 2. **加速前缀**（第三方服务，非本项目维护，自行判断是否使用）：
    在下载链接前面拼一段，例如
-   `https://ghfast.top/https://github.com/jikk2009/close-all-windows/releases/download/v1.0.0/guanchuang-1.0.0.zip`
+    `https://ghfast.top/https://github.com/jikk2009/close-all-windows/releases/download/v1.0.1/guanchuang-1.0.1.zip`
 
 ### 使用
 
@@ -72,7 +89,9 @@ Release 附件走 `objects.githubusercontent.com`，国内经常超时或被重�
 ### 它能关掉「以管理员身份运行」的程序
 
 安装时注册了一个名为 `OneClickCloseAll` 的计划任务：**最高权限、只在本人登录时运行、不会自动触发**。
-`关窗.exe` 只是一个启动器，内部执行 `schtasks /run /tn "OneClickCloseAll"`，
+`关窗.exe` 只是一个启动器：v1.0.1 起，它直接调用 Windows 任务计划程序的 COM 接口
+（`Schedule.Service`）来启动 `OneClickCloseAll`，不再依赖 `schtasks.exe`——
+有些电脑上 `schtasks` 命令会异常退出，导致旧版报「没能启动任务」，新版避开了这个问题。
 所以每次都是以管理员权限静默运行，**不会再弹 UAC**。
 
 - 计划任务被删了？启动器会提示；重新运行安装包里的 `安装.cmd`（管理员）即可修复。
@@ -123,13 +142,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build\build.ps1
 
 ![图标](assets/icon-preview.png)
 
-`assets\closeall.ico` 是**纯代码绘制的原创图标**（暖橙渐变 + 白色窗口 + 红色关闭角标），
+`assets\closeall.ico` 是**纯代码绘制的原创图标**（低饱和暖色：米杏底 + 可可棕窗框 + 陶土棕关闭角标），
 不含第三方素材，生成脚本就是 `build\make-icon.py`，与程序同样以 MIT 许可发布，可随意修改。
 
 ### 工作原理
 
 ```
-关窗.exe  ──schtasks /run──▶  计划任务 OneClickCloseAll（最高权限、静默）
+关窗.exe  ──Schedule.Service──▶  计划任务 OneClickCloseAll（最高权限、静默）
                                     │
                                     ▼
                        powershell -File CloseAllWindows.ps1
@@ -185,10 +204,11 @@ Double-click the icon (or press `Ctrl + Alt + Shift + Q`) and all visible applic
 closed within a second or two — no dialog, no UAC prompt. It sends a standard `WM_CLOSE` to each
 window (same as clicking the ×), so apps with unsaved work still show their own save prompt.
 
-- **Install:** download `guanchuang-1.0.0.zip` from [Releases](../../releases/latest), extract,
+- **Install:** download `guanchuang-1.0.1.zip` from [Releases](../../releases/latest), extract,
   right-click `安装.cmd` → *Run as administrator*.
 - **Why no UAC every time:** the installer registers a scheduled task (`OneClickCloseAll`,
-  highest privileges, interactive logon only, no trigger); the tiny `关窗.exe` just runs that task.
+  highest privileges, interactive logon only, no trigger); the tiny `关窗.exe` starts that task
+  through the Task Scheduler COM interface (`Schedule.Service`, no `schtasks.exe` dependency).
 - **Safe by default:** never force-kills processes, never touches `explorer.exe`, skips taskbar /
   desktop / IME / cloaked windows. Force-kill only with `-Force`.
 - **Build:** `powershell -NoProfile -ExecutionPolicy Bypass -File .\build\build.ps1`

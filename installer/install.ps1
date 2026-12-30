@@ -53,7 +53,9 @@ try {
         if (-not (Test-Path -LiteralPath $p)) { throw "安装包不完整，缺少：$f" }
     }
 
-    # 3. 复制到用户目录
+    # 3. 复制到用户目录（先关闭可能卡在错误提示框里的旧启动器，避免文件被占用）
+    Get-Process -Name '关窗' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 200
     New-Item -ItemType Directory -Path $install -Force | Out-Null
     foreach ($f in $files) {
         Copy-Item -LiteralPath (Join-Path $here $f) -Destination (Join-Path $install $f) -Force

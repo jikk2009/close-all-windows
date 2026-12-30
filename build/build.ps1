@@ -48,7 +48,8 @@ else {
 
     New-Item -ItemType Directory -Path $dist -Force | Out-Null
     Write-Host '编译 src\Launcher.cs -> 关窗.exe' -ForegroundColor Cyan
-    & $csc /nologo /target:winexe /optimize+ /platform:anycpu `
+    # Launcher.cs 用 dynamic 调用 COM 的 Schedule.Service，需要引用 Microsoft.CSharp.dll
+    & $csc /nologo /target:winexe /optimize+ /platform:anycpu /r:Microsoft.CSharp.dll `
         "/win32icon:$icon" "/out:$exe" (Join-Path $srcDir 'Launcher.cs')
     if ($LASTEXITCODE -ne 0) { throw "编译失败（csc 退出码 $LASTEXITCODE）" }
     Write-Host ('  完成：{0:N0} 字节' -f (Get-Item -LiteralPath $exe).Length) -ForegroundColor Green

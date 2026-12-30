@@ -1,88 +1,52 @@
-"""生成「关窗」的原创图标（暖色系）。
-
-设计：暖橙渐变圆角方块 + 白色窗口轮廓 + 右下角红色关闭角标。
-不依赖任何外部素材，纯代码绘制，随仓库一起以 MIT 许可发布。
-
-用法：
-    python build/make-icon.py
-需要 Pillow（pip install pillow）。
-输出：
-    assets/closeall.ico       多尺寸图标（16~256）
-    assets/icon-preview.png   256x256 预览图
-"""
-import os
+"""关窗图标：低饱和暖色（米杏底 + 可可棕窗框 + 陶土棕 X），不使用任何外部图片。"""
 from PIL import Image, ImageDraw
+import os
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ASSETS = os.path.join(ROOT, "assets")
+BASE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(os.path.dirname(BASE), "assets")
 
 S = 1024
-M = 36          # 外边距
-R = 208         # 圆角半径
-
-TOP = (255, 206, 128)      # 暖黄
-BOTTOM = (255, 106, 74)    # 珊瑚橙红
-INK = (255, 255, 255)      # 窗口线条
-BADGE = (214, 51, 45)      # 关闭角标红
+M = 40
+R = 210
 
 
-def diagonal_gradient(size, c1, c2):
-    """从左上到右下的线性渐变。"""
-    img = Image.new("RGB", (size, size))
-    px = img.load()
-    for y in range(size):
-        for x in range(size):
-            t = (x + y) / (2 * (size - 1))
-            px[x, y] = tuple(int(c1[i] + (c2[i] - c1[i]) * t) for i in range(3))
-    return img
+def vgrad(c1, c2):
+    g = Image.new("RGB", (1, S))
+    for y in range(S):
+        t = y / (S - 1)
+        g.putpixel((0, y), tuple(int(c1[i] + (c2[i] - c1[i]) * t) for i in range(3)))
+    return g.resize((S, S))
 
 
-def rounded_mask(size, margin, radius):
-    mask = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        [margin, margin, size - margin, size - margin], radius=radius, fill=255)
-    return mask
+mask = Image.new("L", (S, S), 0)
+ImageDraw.Draw(mask).rounded_rectangle([M, M, S - M, S - M], radius=R, fill=255)
 
+img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+img.paste(vgrad((247, 236, 222), (227, 205, 184)), (0, 0), mask)
+d = ImageDraw.Draw(img)
 
-def build():
-    mask = rounded_mask(S, M, R)
-    bg = diagonal_gradient(S, TOP, BOTTOM)
+# 窗口：可可棕描边
+left, top, right, bottom = 196, 232, 804, 704
+line = (111, 79, 64, 255)
+d.rounded_rectangle([left, top, right, bottom], radius=46, outline=line, width=42)
+d.line([(left + 10, top + 126), (right - 10, top + 126)], fill=line, width=34)
+d.ellipse([left + 48, top + 44, left + 88, top + 84], fill=(196, 152, 120, 255))
 
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    img.paste(bg, (0, 0), mask)
+# 右下角：陶土棕圆底 + 米杏色 X
+cx, cy, r = 744, 730, 170
+d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(165, 112, 88, 255))
+arm, w = 82, 74
+mark = (247, 236, 222, 255)
+for sx, sy in ((1, 1), (1, -1)):
+    d.line([(cx - arm * sx, cy - arm * sy), (cx + arm * sx, cy + arm * sy)],
+           fill=mark, width=w)
+for px, py in ((cx - arm, cy - arm), (cx + arm, cy + arm), (cx - arm, cy + arm), (cx + arm, cy - arm)):
+    rr = w // 2
+    d.ellipse([px - rr, py - rr, px + rr, py + rr], fill=mark)
 
-    d = ImageDraw.Draw(img)
-
-    # ---- 窗口 ----
-    left, top, right, bottom = 196, 232, 800, 704
-    d.rounded_rectangle([left, top, right, bottom], radius=46,
-                        outline=INK, width=42)
-    # 标题栏分隔线
-    bar_y = top + 124
-    d.line([(left + 12, bar_y), (right - 12, bar_y)], fill=INK, width=32)
-    # 标题栏左侧小圆点
-    d.ellipse([left + 52, top + 40, left + 100, top + 88], fill=INK)
-
-    # ---- 右下角关闭角标 ----
-    cx, cy, r = 748, 730, 168
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=BADGE, outline=INK, width=26)
-
-    arm, w = 74, 62
-    for sx, sy in ((1, 1), (1, -1)):
-        d.line([(cx - arm * sx, cy - arm * sy), (cx + arm * sx, cy + arm * sy)],
-               fill=INK, width=w)
-    for px, py in ((cx - arm, cy - arm), (cx + arm, cy + arm),
-                   (cx - arm, cy + arm), (cx + arm, cy - arm)):
-        rr = w // 2
-        d.ellipse([px - rr, py - rr, px + rr, py + rr], fill=INK)
-
-    os.makedirs(ASSETS, exist_ok=True)
-    img.resize((256, 256), Image.LANCZOS).save(os.path.join(ASSETS, "icon-preview.png"))
-    img.save(os.path.join(ASSETS, "closeall.ico"), format="ICO",
-             sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48),
-                    (64, 64), (96, 96), (128, 128), (256, 256)])
-    print("ok ->", ASSETS)
-
-
-if __name__ == "__main__":
-    build()
+base = img.resize((256, 256), Image.LANCZOS)
+base.save(os.path.join(OUT, "icon-preview.png"))
+base.save(os.path.join(OUT, "closeall.ico"), format="ICO",
+          sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48),
+                 (64, 64), (96, 96), (128, 128), (256, 256)])
+print("ok")

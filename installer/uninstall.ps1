@@ -39,9 +39,14 @@ try {
 
     Log '开始卸载'
 
-    # 1. 删除计划任务
-    & schtasks /delete /tn $TaskName /f 2>&1 | Out-Null
-    Log '已删除计划任务（如果本来存在的话）'
+    # 1. 删除计划任务（不用 schtasks：有些机器上该命令会异常返回，直接走计划任务接口）
+    try {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop
+        Log '已删除计划任务'
+    }
+    catch {
+        Log ('删除计划任务时提示：' + $_.Exception.Message)
+    }
 
     # 2. 删除快捷方式
     $desktop = [Environment]::GetFolderPath('Desktop')
